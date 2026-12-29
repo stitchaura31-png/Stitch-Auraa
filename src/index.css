@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+@theme {
+  --color-umber: #3F342F;
+  --color-umber-deep: #2C231F;
+  --color-umber-soft: #493C36;
+  --color-umber-line: rgba(210, 173, 92, 0.22);
+  --color-gold: #D2AD5C;
+  --color-gold-hover: #DFBF75;
+  --color-gold-muted: #B79858;
+  --color-ivory: #F3EDE2;
+  --color-ivory-muted: #C9BFAF;
+
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #3F342F;
+    color: #F3EDE2;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #3F342F;
+    color: #F3EDE2;
+    min-height: 100vh;
+    overflow-x: clip;
+    /* Subtle tactile weave inspired by the Stitch Auraa catalog cover */
+    background-image:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(210, 173, 92, 0.065), transparent 65%),
+      radial-gradient(ellipse 70% 50% at 100% 100%, rgba(44, 35, 31, 0.6), transparent 60%);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+    letter-spacing: 0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D2AD5C;
+    outline-offset: 2px;
+  }
+}
+
+/* Calm page entrance transition */
+@keyframes pageSettle {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-settle {
+  animation: pageSettle 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle tactile press feedback on interactive controls */
+.press-effect {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 180ms ease,
+              border-color 180ms ease,
+              color 180ms ease;
+}
+
+.press-effect:active {
+  transform: scale(0.985);
+}
+
+/* Tabular numerals helper for prices, codes, quantities */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline ornamental divider inspired by embroidery stitchwork */
+.hairline-gold {
+  border-color: rgba(210, 173, 92, 0.22);
+}
+
+/* Hide scrollbars cleanly where horizontal nav scrolling is used on narrow phones */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Calm ambient motion for real catalog silhouettes behind the hero headline */
+@keyframes heroDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(8px, -16px, 0) rotate(-1.5deg);
+  }
+}
+
+@keyframes heroDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(2.5deg);
+  }
+  50% {
+    transform: translate3d(-10px, 14px, 0) rotate(4deg);
+  }
+}
+
+@keyframes heroDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(12px, 10px, 0) rotate(0.5deg);
+  }
+}
+
+/* Subtle embroidered diagonal hairline weave inspired by catalog brocade */
+.catalog-weave-bg {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(210, 173, 92, 0.045) 0px,
+      rgba(210, 173, 92, 0.045) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(210, 173, 92, 0.03) 0px,
+      rgba(210, 173, 92, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+/* Smooth continuous gallery motion for real catalog vestments behind the hero */
+@keyframes heroStreamLeft {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes heroStreamRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.animate-hero-stream-left {
+  animation: heroStreamLeft 48s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-right {
+  animation: heroStreamRight 56s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-drift-a {
+  animation: heroDriftA 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-drift-b {
+  animation: heroDriftB 17s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-drift-c {
+  animation: heroDriftC 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Graceful ambient motion for the Stitch Auraa logo centerpiece in the Hero */
+@keyframes heroLogoFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.02);
+  }
+}
+
+@keyframes logoRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes logoRingSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes logoGlowPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.animate-hero-logo-float {
+  animation: heroLogoFloat 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-logo-ring-spin {
+  animation: logoRingSpin 42s linear infinite;
+  will-change: transform;
+}
+
+.animate-logo-ring-reverse {
+  animation: logoRingSpinReverse 60s linear infinite;
+  will-change: transform;
+}
+
+.animate-logo-glow {
+  animation: logoGlowPulse 6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-page-settle,
+  .animate-hero-drift-a,
+  .animate-hero-drift-b,
+  .animate-hero-drift-c,
+  .animate-hero-stream-left,
+  .animate-hero-stream-right,
+  .animate-hero-logo-float,
+  .animate-logo-ring-spin,
+  .animate-logo-ring-reverse,
+  .animate-logo-glow {
+    animation: none;
+  }
+  .press-effect,
+  .press-effect:active {
+    transition: none;
+    transform: none;
+  }
+}

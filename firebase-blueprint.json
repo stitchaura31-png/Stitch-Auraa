@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "Section": {
+      "title": "Section",
+      "description": "Catalog category section shown on the storefront.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 400 },
+        "featuredSlug": { "type": "string", "maxLength": 80 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "shortName", "description", "featuredSlug", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Individual embroidered vestment, shroud, stole, epigonation, or liturgical flag.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "code": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "section": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9-]+$" },
+        "priceEur": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "hidden": { "type": "boolean" },
+        "dimensions": { "type": "string", "maxLength": 120 },
+        "catalogPage": { "type": "number" },
+        "note": { "type": "string", "maxLength": 600 },
+        "images": { "type": "array", "description": "Up to 10 ordered photo paths or HTTPS URLs." },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "section", "inStock", "hidden", "catalogPage", "note", "images", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "HomeSettings": {
+      "title": "HomeSettings",
+      "description": "Editable storefront home page copy controlled by the owner.",
+      "type": "object",
+      "properties": {
+        "heroKicker": { "type": "string", "maxLength": 120 },
+        "heroTitle": { "type": "string", "maxLength": 160 },
+        "heroLead": { "type": "string", "maxLength": 600 },
+        "missionTitle": { "type": "string", "maxLength": 80 },
+        "missionBody": { "type": "string", "maxLength": 700 },
+        "goalTitle": { "type": "string", "maxLength": 80 },
+        "goalBody": { "type": "string", "maxLength": 700 },
+        "aboutTitle": { "type": "string", "maxLength": 80 },
+        "aboutBody": { "type": "string", "maxLength": 700 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroKicker", "heroTitle", "heroLead", "missionTitle", "missionBody", "goalTitle", "goalBody", "aboutTitle", "aboutBody", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order request containing private contact, shipping details, payment adapter state, and email notification tracking.",
+      "type": "object",
+      "properties": {
+        "orderRef": { "type": "string", "pattern": "^SA-[A-Z0-9]{6,10}$" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending Review", "Awaiting Bank Transfer", "In Production", "Shipped", "Completed", "Cancelled"]
+        },
+        "paymentMethod": { "type": "string", "enum": ["Bank Transfer / Order Request"] },
+        "paymentProvider": { "type": "string", "enum": ["bank_transfer"] },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["awaiting_confirmation", "instructions_sent", "paid", "refunded", "cancelled"]
+        },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array", "description": "Bounded up to 25 server-verified order line items." },
+        "subtotalEur": { "type": "number" },
+        "customer": { "type": "object" },
+        "emailStatus": { "type": "string", "enum": ["pending", "sent", "failed", "not_configured"] },
+        "emailAttempts": { "type": "number" },
+        "emailLastError": { "type": "string", "maxLength": 400 },
+        "emailLastAttemptAt": { "type": "string", "format": "date-time" },
+        "ownerNotified": { "type": "boolean" },
+        "customerNotified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderRef", "status", "paymentMethod", "items", "subtotalEur", "customer", "createdAt", "updatedAt"]
+    },
+    "OrderStatus": {
+      "title": "OrderStatus",
+      "description": "PII-free public lookup record for order tracking by exact orderRef.",
+      "type": "object",
+      "properties": {
+        "orderRef": { "type": "string", "pattern": "^SA-[A-Z0-9]{6,10}$" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending Review", "Awaiting Bank Transfer", "In Production", "Shipped", "Completed", "Cancelled"]
+        },
+        "subtotalEur": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderRef", "status", "subtotalEur", "itemCount", "updatedAt"]
+    },
+    "CustomRequest": {
+      "title": "CustomRequest",
+      "description": "Private bespoke commission request submitted by a customer with email alert tracking.",
+      "type": "object",
+      "properties": {
+        "requestRef": { "type": "string", "pattern": "^CD-[A-Z0-9]{6,10}$" },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Quoted", "In Production", "Completed", "Closed"]
+        },
+        "garment": { "type": "string", "maxLength": 100 },
+        "referenceProductCode": { "type": "string", "maxLength": 40 },
+        "fabric": { "type": "string", "maxLength": 80 },
+        "primaryColor": { "type": "string", "maxLength": 80 },
+        "embroideryColor": { "type": "string", "maxLength": 80 },
+        "measurements": { "type": "object" },
+        "embroideryNotes": { "type": "string", "maxLength": 2000 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerCountry": { "type": "string", "maxLength": 80 },
+        "referenceFileName": { "type": "string", "maxLength": 200 },
+        "hasReferencePhoto": { "type": "boolean" },
+        "emailStatus": { "type": "string", "enum": ["pending", "sent", "failed", "not_configured"] },
+        "emailAttempts": { "type": "number" },
+        "emailLastError": { "type": "string", "maxLength": 400 },
+        "emailLastAttemptAt": { "type": "string", "format": "date-time" },
+        "ownerNotified": { "type": "boolean" },
+        "customerNotified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestRef", "status", "garment", "fabric", "primaryColor", "embroideryColor",
+        "measurements", "embroideryNotes", "customerName", "customerEmail",
+        "customerPhone", "customerCountry", "createdAt", "updatedAt"
+      ]
+    },
+    "ReferenceAttachment": {
+      "title": "ReferenceAttachment",
+      "description": "Private customer-uploaded reference photo attached to a custom design request (owner-only read).",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "dataUrl": { "type": "string", "maxLength": 700000 },
+        "sizeBytes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileName", "mimeType", "dataUrl", "sizeBytes", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/Section" },
+      "description": "Catalog category sections (public read, owner-only write)."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catalog products (public read for non-hidden docs, owner-only write)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/HomeSettings" },
+      "description": "Site copy settings such as settings/home (public get, owner-only write)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer order requests with PII and email delivery tracking (guest create, owner-only read/update/delete)."
+    },
+    "/orderStatuses/{orderRef}": {
+      "schema": { "$ref": "#/entities/OrderStatus" },
+      "description": "PII-free order tracking status (exact-ID get only, created atomically with order, owner-only update/delete)."
+    },
+    "/customRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CustomRequest" },
+      "description": "Bespoke commission inquiries with PII and email delivery tracking (guest create, owner-only read/update/delete)."
+    },
+    "/customRequests/{requestId}/attachments/{attId}": {
+      "schema": { "$ref": "#/entities/ReferenceAttachment" },
+      "description": "Private reference photo uploaded with a custom design request (guest create once, owner-only read/delete)."
+    }
+  }
+}

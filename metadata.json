@@ -1,0 +1,6 @@
+{
+  "name": "Stitch Auraa",
+  "description": "Embroidered Orthodox church vestments, holy shrouds, stoles, epigonatia, and liturgical banners crafted to order. Prices in Euro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

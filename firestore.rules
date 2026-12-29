@@ -1,0 +1,396 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Shared primitives ──
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSlug(val) {
+      return val is string && val.size() >= 1 && val.size() <= 80 && val.matches('^[a-z0-9-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Single owner admin check: verified email strictly matching owner account
+    function isOwnerAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'stitchaura31@gmail.com';
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ── Entity validation blueprints ──
+    function isValidSection(data) {
+      return data.keys().hasAll(['slug', 'name', 'shortName', 'description', 'featuredSlug', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'shortName', 'description', 'featuredSlug', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isSlug(data.slug)
+        && isStr(data.name, 1, 80)
+        && isStr(data.shortName, 1, 40)
+        && isStr(data.description, 0, 400)
+        && isStr(data.featuredSlug, 0, 80)
+        && (data.sortOrder is int || data.sortOrder is float)
+        && data.sortOrder >= 0 && data.sortOrder <= 9999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['slug', 'name', 'section', 'inStock', 'hidden', 'catalogPage', 'note', 'images', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'code', 'name', 'section', 'priceEur', 'discountPercent', 'inStock', 'hidden', 'dimensions', 'catalogPage', 'note', 'images', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isSlug(data.slug)
+        && isOptStr(data, 'code', 40)
+        && isStr(data.name, 1, 140)
+        && isSlug(data.section)
+        && (!('priceEur' in data) || data.priceEur == null || ((data.priceEur is int || data.priceEur is float) && data.priceEur >= 0 && data.priceEur <= 100000))
+        && (!('discountPercent' in data) || data.discountPercent == null || ((data.discountPercent is int || data.discountPercent is float) && data.discountPercent >= 0 && data.discountPercent <= 90))
+        && data.inStock is bool
+        && data.hidden is bool
+        && isOptStr(data, 'dimensions', 120)
+        && (data.catalogPage is int || data.catalogPage is float)
+        && data.catalogPage >= 0 && data.catalogPage <= 999
+        && isStr(data.note, 0, 600)
+        && data.images is list
+        && data.images.size() >= 0 && data.images.size() <= 10
+        && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 400))
+        && (data.sortOrder is int || data.sortOrder is float)
+        && data.sortOrder >= 0 && data.sortOrder <= 9999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHomeSettings(data) {
+      return data.keys().hasAll([
+          'heroKicker', 'heroTitle', 'heroLead',
+          'missionTitle', 'missionBody',
+          'goalTitle', 'goalBody',
+          'aboutTitle', 'aboutBody',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroKicker', 'heroTitle', 'heroLead',
+          'missionTitle', 'missionBody',
+          'goalTitle', 'goalBody',
+          'aboutTitle', 'aboutBody',
+          'updatedAt'
+        ])
+        && isStr(data.heroKicker, 1, 120)
+        && isStr(data.heroTitle, 1, 160)
+        && isStr(data.heroLead, 1, 600)
+        && isStr(data.missionTitle, 1, 80)
+        && isStr(data.missionBody, 1, 700)
+        && isStr(data.goalTitle, 1, 80)
+        && isStr(data.goalBody, 1, 700)
+        && isStr(data.aboutTitle, 1, 80)
+        && isStr(data.aboutBody, 1, 700)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderCustomer(c) {
+      return c is map
+        && c.keys().hasAll(['fullName', 'email', 'phone', 'country', 'city', 'postalCode', 'address', 'notes'])
+        && c.keys().hasOnly(['fullName', 'email', 'phone', 'country', 'city', 'postalCode', 'address', 'notes'])
+        && isStr(c.fullName, 1, 120)
+        && isStr(c.email, 5, 160)
+        && c.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isStr(c.phone, 0, 40)
+        && isStr(c.country, 1, 80)
+        && isStr(c.city, 1, 80)
+        && isStr(c.postalCode, 0, 30)
+        && isStr(c.address, 1, 240)
+        && isStr(c.notes, 0, 1000);
+    }
+
+    function isValidOrderStatusValue(val) {
+      return val in ['Pending Review', 'Awaiting Bank Transfer', 'In Production', 'Shipped', 'Completed', 'Cancelled'];
+    }
+
+    function isValidEmailFields(data) {
+      return (!('emailStatus' in data) || data.emailStatus in ['pending', 'sent', 'failed', 'not_configured'])
+        && (!('emailAttempts' in data) || (data.emailAttempts is int && data.emailAttempts >= 0 && data.emailAttempts <= 100))
+        && isOptStr(data, 'emailLastError', 400)
+        && (!('emailLastAttemptAt' in data) || data.emailLastAttemptAt == null || data.emailLastAttemptAt is timestamp)
+        && (!('ownerNotified' in data) || data.ownerNotified is bool)
+        && (!('customerNotified' in data) || data.customerNotified is bool);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderRef', 'status', 'paymentMethod', 'items', 'subtotalEur', 'customer', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'orderRef', 'status', 'paymentMethod', 'paymentProvider', 'paymentStatus', 'paymentReference',
+          'items', 'subtotalEur', 'customer',
+          'emailStatus', 'emailAttempts', 'emailLastError', 'emailLastAttemptAt', 'ownerNotified', 'customerNotified',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.orderRef, 9, 13)
+        && data.orderRef.matches('^SA-[A-Z0-9]{6,10}$')
+        && isValidOrderStatusValue(data.status)
+        && data.paymentMethod == 'Bank Transfer / Order Request'
+        && (!('paymentProvider' in data) || data.paymentProvider in ['bank_transfer'])
+        && (!('paymentStatus' in data) || data.paymentStatus in ['awaiting_confirmation', 'instructions_sent', 'paid', 'refunded', 'cancelled'])
+        && isOptStr(data, 'paymentReference', 120)
+        && data.items is list
+        && data.items.size() >= 1 && data.items.size() <= 25
+        && data.items[0] is map
+        && (data.subtotalEur is int || data.subtotalEur is float)
+        && data.subtotalEur >= 0 && data.subtotalEur <= 500000
+        && isValidOrderCustomer(data.customer)
+        && isValidEmailFields(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderStatusDoc(data) {
+      return data.keys().hasAll(['orderRef', 'status', 'subtotalEur', 'itemCount', 'updatedAt'])
+        && data.keys().hasOnly(['orderRef', 'status', 'subtotalEur', 'itemCount', 'updatedAt'])
+        && isStr(data.orderRef, 9, 13)
+        && data.orderRef.matches('^SA-[A-Z0-9]{6,10}$')
+        && isValidOrderStatusValue(data.status)
+        && (data.subtotalEur is int || data.subtotalEur is float)
+        && data.subtotalEur >= 0 && data.subtotalEur <= 500000
+        && data.itemCount is int
+        && data.itemCount >= 1 && data.itemCount <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMeasurements(m) {
+      return m is map
+        && m.keys().hasOnly(['heightCm', 'chestCm', 'shouldersCm', 'sleeveCm', 'lengthCm', 'collarCm'])
+        && isOptStr(m, 'heightCm', 20)
+        && isOptStr(m, 'chestCm', 20)
+        && isOptStr(m, 'shouldersCm', 20)
+        && isOptStr(m, 'sleeveCm', 20)
+        && isOptStr(m, 'lengthCm', 20)
+        && isOptStr(m, 'collarCm', 20);
+    }
+
+    function isValidCustomRequest(data) {
+      return data.keys().hasAll([
+          'requestRef', 'status', 'garment', 'fabric', 'primaryColor', 'embroideryColor',
+          'measurements', 'embroideryNotes', 'customerName', 'customerEmail',
+          'customerPhone', 'customerCountry', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestRef', 'status', 'garment', 'referenceProductCode', 'fabric', 'primaryColor', 'embroideryColor',
+          'measurements', 'embroideryNotes', 'customerName', 'customerEmail',
+          'customerPhone', 'customerCountry', 'referenceFileName', 'hasReferencePhoto',
+          'emailStatus', 'emailAttempts', 'emailLastError', 'emailLastAttemptAt', 'ownerNotified', 'customerNotified',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.requestRef, 9, 13)
+        && data.requestRef.matches('^CD-[A-Z0-9]{6,10}$')
+        && data.status in ['New', 'Quoted', 'In Production', 'Completed', 'Closed']
+        && isStr(data.garment, 1, 100)
+        && isOptStr(data, 'referenceProductCode', 40)
+        && isStr(data.fabric, 1, 80)
+        && isStr(data.primaryColor, 0, 80)
+        && isStr(data.embroideryColor, 0, 80)
+        && isValidMeasurements(data.measurements)
+        && isStr(data.embroideryNotes, 0, 2000)
+        && isStr(data.customerName, 1, 120)
+        && isStr(data.customerEmail, 5, 160)
+        && data.customerEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isStr(data.customerPhone, 0, 40)
+        && isStr(data.customerCountry, 1, 80)
+        && isOptStr(data, 'referenceFileName', 200)
+        && (!('hasReferencePhoto' in data) || data.hasReferencePhoto is bool)
+        && isValidEmailFields(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferenceAttachment(data) {
+      return data.keys().hasAll(['fileName', 'mimeType', 'dataUrl', 'sizeBytes', 'createdAt'])
+        && data.keys().hasOnly(['fileName', 'mimeType', 'dataUrl', 'sizeBytes', 'createdAt'])
+        && isStr(data.fileName, 1, 200)
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 32 && data.dataUrl.size() <= 700000
+        && data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.sizeBytes is int
+        && data.sizeBytes >= 1 && data.sizeBytes <= 520000
+        && data.createdAt is timestamp;
+    }
+
+    // ── Collections ──
+
+    // Public catalog sections; owner-only mutations
+    match /sections/{sectionId} {
+      allow get: if isValidId(sectionId);
+      allow list: if true;
+      allow create: if isValidId(sectionId)
+        && isOwnerAdmin()
+        && isValidSection(incoming())
+        && incoming().slug == sectionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sectionId)
+        && isOwnerAdmin()
+        && isValidSection(incoming())
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortName', 'description', 'featuredSlug', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(sectionId) && isOwnerAdmin();
+    }
+
+    // Public catalog products (hidden items visible ONLY to owner admin; missing docs return 404 cleanly)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource == null || resource.data.hidden == false || isOwnerAdmin());
+      allow list: if resource.data.hidden == false || isOwnerAdmin();
+      allow create: if isValidId(productId)
+        && isOwnerAdmin()
+        && isValidProduct(incoming())
+        && incoming().slug == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isOwnerAdmin()
+        && isValidProduct(incoming())
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'section', 'priceEur', 'discountPercent',
+          'inStock', 'hidden', 'dimensions', 'catalogPage', 'note',
+          'images', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isOwnerAdmin();
+    }
+
+    // Storefront home copy settings (public read of settings/home, owner-only write)
+    match /settings/{settingId} {
+      allow get: if settingId == 'home';
+      allow list: if isOwnerAdmin();
+      allow create: if settingId == 'home'
+        && isOwnerAdmin()
+        && isValidHomeSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if settingId == 'home'
+        && isOwnerAdmin()
+        && isValidHomeSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroKicker', 'heroTitle', 'heroLead',
+          'missionTitle', 'missionBody',
+          'goalTitle', 'goalBody',
+          'aboutTitle', 'aboutBody',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isOwnerAdmin();
+    }
+
+    // Customer orders (STRICT PII ISOLATION: guest create atomically with orderStatuses, owner-only read/update/delete)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isOwnerAdmin();
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderRef == orderId
+        && incoming().status == 'Pending Review'
+        && (!('paymentProvider' in incoming()) || incoming().paymentProvider == 'bank_transfer')
+        && (!('paymentStatus' in incoming()) || incoming().paymentStatus == 'awaiting_confirmation')
+        && (!('emailStatus' in incoming()) || incoming().emailStatus == 'pending')
+        && (!('emailAttempts' in incoming()) || incoming().emailAttempts == 0)
+        && (!('ownerNotified' in incoming()) || incoming().ownerNotified == false)
+        && (!('customerNotified' in incoming()) || incoming().customerNotified == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orderStatuses/$(orderId));
+      allow update: if isValidId(orderId)
+        && isOwnerAdmin()
+        && isValidOrder(incoming())
+        && incoming().orderRef == existing().orderRef
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'paymentReference',
+          'emailStatus', 'emailAttempts', 'emailLastError', 'emailLastAttemptAt',
+          'ownerNotified', 'customerNotified', 'updatedAt'
+        ]);
+      allow delete: if isValidId(orderId) && isOwnerAdmin();
+    }
+
+    // PII-free public order tracking status (exact orderRef lookup ONLY, no list enumeration)
+    match /orderStatuses/{orderRef} {
+      allow get: if isValidId(orderRef) && orderRef.matches('^SA-[A-Z0-9]{6,10}$');
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(orderRef)
+        && isValidOrderStatusDoc(incoming())
+        && incoming().orderRef == orderRef
+        && incoming().status == 'Pending Review'
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(orderRef));
+      allow update: if isValidId(orderRef)
+        && isOwnerAdmin()
+        && isValidOrderStatusDoc(incoming())
+        && incoming().orderRef == existing().orderRef
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(orderRef) && isOwnerAdmin();
+    }
+
+    // Custom design requests (STRICT PII ISOLATION: guest create, owner-only read/update/delete)
+    match /customRequests/{requestId} {
+      allow get: if isValidId(requestId) && isOwnerAdmin();
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(requestId)
+        && isValidCustomRequest(incoming())
+        && incoming().requestRef == requestId
+        && incoming().status == 'New'
+        && (!('emailStatus' in incoming()) || incoming().emailStatus == 'pending')
+        && (!('emailAttempts' in incoming()) || incoming().emailAttempts == 0)
+        && (!('ownerNotified' in incoming()) || incoming().ownerNotified == false)
+        && (!('customerNotified' in incoming()) || incoming().customerNotified == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isOwnerAdmin()
+        && isValidCustomRequest(incoming())
+        && incoming().requestRef == existing().requestRef
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'emailStatus', 'emailAttempts', 'emailLastError', 'emailLastAttemptAt',
+          'ownerNotified', 'customerNotified', 'updatedAt'
+        ]);
+      allow delete: if isValidId(requestId) && isOwnerAdmin();
+
+      // Private reference photo attachment (guest create once, STRICT owner-only read/delete)
+      match /attachments/{attId} {
+        allow get: if isValidId(requestId) && isOwnerAdmin();
+        allow list: if isValidId(requestId) && isOwnerAdmin();
+        allow create: if isValidId(requestId)
+          && requestId.matches('^CD-[A-Z0-9]{6,10}$')
+          && attId == 'reference'
+          && isValidReferenceAttachment(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/customRequests/$(requestId));
+        allow update: if false;
+        allow delete: if isValidId(requestId) && isOwnerAdmin();
+      }
+    }
+  }
+}
